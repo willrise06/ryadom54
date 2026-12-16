@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#172b4d">
+<link rel="manifest" href="manifest.webmanifest">
+<title>РЯДОМ 54 — Новосибирск</title>
+<style>
+:root{font-family:Arial,sans-serif;color:#172033;background:#f3f6fa}
+*{box-sizing:border-box}body{margin:0}.top{background:#17365d;color:white;padding:24px 18px}
+h1{margin:0 0 6px;font-size:28px}.sub{opacity:.85}
+main{max-width:760px;margin:auto;padding:16px}
+input,select,textarea,button{font:inherit;padding:12px;border:1px solid #ccd5e0;border-radius:10px;width:100%;margin:5px 0}
+button{background:#1769aa;color:white;border:0;font-weight:bold}
+.filters,.actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.card{background:white;border:1px solid #e0e6ee;border-radius:14px;padding:14px;margin:12px 0}
+.tag{color:#1769aa;font-size:13px;font-weight:bold}.muted{color:#657286;font-size:14px}
+#form{display:none}.empty{padding:24px;text-align:center;color:#657286}
+</style>
+</head>
+<body>
+<header class="top"><h1>РЯДОМ 54</h1><div class="sub">Полезное рядом. Новосибирск.</div></header>
+<main>
+<h2>Найти рядом</h2>
+<input id="search" placeholder="Например: сантехник, велосипед, помощь">
+<div class="filters">
+<select id="category"><option value="">Все категории</option><option>Услуги</option><option>Продам</option><option>Отдам даром</option><option>Помощь соседям</option><option>Потерял / нашёл</option></select>
+<select id="district"><option value="">Все районы</option><option>Кировский</option><option>Ленинский</option><option>Октябрьский</option><option>Другой район</option></select>
+</div>
+<div class="actions"><button id="showForm">＋ Добавить объявление</button><button id="reset">Сбросить фильтры</button></div>
+<section id="form" class="card">
+<h3>Новое объявление</h3>
+<input id="title" placeholder="Заголовок">
+<select id="newCategory"><option>Услуги</option><option>Продам</option><option>Отдам даром</option><option>Помощь соседям</option><option>Потерял / нашёл</option></select>
+<select id="newDistrict"><option>Кировский</option><option>Ленинский</option><option>Октябрьский</option><option>Другой район</option></select>
+<textarea id="description" placeholder="Краткое описание"></textarea>
+<input id="contact" placeholder="Контакт (необязательно)">
+<button id="save">Сохранить на этом устройстве</button>
+<p class="muted">Демо-режим: объявление сохраняется только в браузере этого телефона.</p>
+</section>
+<h2>Объявления</h2><div id="list"></div>
+<p class="muted">Демонстрационная версия РЯДОМ 54. Пока без общей базы, аккаунтов и чата.</p>
+</main>
+<script>
+const seed=[
+{title:"Помощь с мелким ремонтом",category:"Услуги",district:"Кировский",description:"Демонстрационное объявление. Добавьте своё, чтобы проверить интерфейс.",contact:""},
+{title:"Отдам детские книги",category:"Отдам даром",district:"Кировский",description:"Пример объявления для соседей.",contact:""}
+];
+let items=JSON.parse(localStorage.getItem("ryadom54-items")||"null")||seed;
+const $=id=>document.getElementById(id);
+function render(){
+ const q=$("search").value.toLowerCase(), c=$("category").value,d=$("district").value;
+ const found=items.filter(x=>(!q||(x.title+" "+x.description).toLowerCase().includes(q))&&(!c||x.category===c)&&(!d||x.district===d));
+ $("list").innerHTML=found.length?found.map(x=>`<article class="card"><div class="tag">${x.category} · ${x.district}</div><h3>${escapeHtml(x.title)}</h3><p>${escapeHtml(x.description)}</p>${x.contact?`<div class="muted">Контакт: ${escapeHtml(x.contact)}</div>`:""}</article>`).join(""):'<div class="empty">Ничего не найдено. Попробуйте изменить поиск.</div>';
+}
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+["search","category","district"].forEach(id=>$(id).addEventListener("input",render));
+$("reset").onclick=()=>{$("search").value=$("category").value=$("district").value="";render()};
+$("showForm").onclick=()=>{$("form").style.display=$("form").style.display==="block"?"none":"block"};
+$("save").onclick=()=>{const title=$("title").value.trim();if(!title){alert("Введите заголовок");return}
+items.unshift({title,category:$("newCategory").value,district:$("newDistrict").value,description:$("description").value.trim(),contact:$("contact").value.trim()});
+localStorage.setItem("ryadom54-items",JSON.stringify(items));["title","description","contact"].forEach(id=>$(id).value="");$("form").style.display="none";render()};
+render();
+if("serviceWorker"in navigator)navigator.serviceWorker.register("./sw.js").catch(()=>{});
+</script>
+</body></html>
