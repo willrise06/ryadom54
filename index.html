@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#17365d">
+<link rel="manifest" href="manifest.webmanifest">
+<title>РЯДОМ 54 — Новосибирск</title>
+<style>
+:root{font-family:Arial,sans-serif;color:#172033;background:#f3f6fa}*{box-sizing:border-box}
+body{margin:0}.top{background:#17365d;color:#fff;padding:24px 18px}.top h1{margin:0 0 6px;font-size:28px}.sub{opacity:.9}
+main{max-width:760px;margin:auto;padding:16px}
+input,select,textarea,button{font:inherit;padding:12px;border:1px solid #ccd5e0;border-radius:10px;width:100%;margin:5px 0}
+button{background:#1769aa;color:#fff;border:0;font-weight:bold;cursor:pointer}
+.filters,.actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.card{background:#fff;border:1px solid #e0e6ee;border-radius:16px;padding:16px;margin:12px 0;box-shadow:0 3px 12px #172b4d0d}
+.tag{color:#1769aa;font-size:13px;font-weight:bold}.muted{color:#657286;font-size:14px}
+#form{display:none}.empty{padding:24px;text-align:center;color:#657286}
+.card-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.card h3{font-size:20px;line-height:1.3;margin:12px 0}.card p{line-height:1.5;white-space:pre-wrap}
+.card-actions{display:flex;gap:8px;align-items:center;margin-top:12px;flex-wrap:wrap}
+.card-actions button,.card-actions a{width:auto;margin:0;padding:10px 14px;text-decoration:none;border-radius:10px;font-weight:bold;text-align:center}
+.favorite{background:#eef3f8;color:#17365d;border:1px solid #d5dfeb}.favorite.active{background:#fff3d6;color:#805600;border:1px solid #f0d48a}
+.contact-link{background:#1769aa;color:white}.delete{background:#fff0f0;color:#9b2424;border:1px solid #efcaca}
+.photo-preview{display:none;max-width:100%;max-height:220px;object-fit:cover;border-radius:12px;margin-top:8px}
+.post-photo{display:block;width:100%;max-height:300px;object-fit:cover;border-radius:12px;margin:10px 0}
+@media(max-width:420px){.filters,.actions{grid-template-columns:1fr}.card-head{align-items:flex-start}.card-actions>*{flex:1}}
+</style>
+</head>
+<body>
+<header class="top"><h1>РЯДОМ 54</h1><div class="sub">Полезное рядом. Новосибирск.</div></header>
+<main>
+<h2>Найти рядом</h2>
+<input id="search" placeholder="Например: сантехник, велосипед, помощь">
+<div class="filters">
+<select id="category"><option value="">Все категории</option><option>Услуги</option><option>Продам</option><option>Отдам даром</option><option>Помощь соседям</option><option>Потерял / нашёл</option></select>
+<select id="district"><option value="">Все районы</option><option>Кировский</option><option>Ленинский</option><option>Октябрьский</option><option>Другой район</option></select>
+</div>
+<div class="actions">
+<button id="showForm">＋ Добавить объявление</button>
+<button id="reset">Сбросить фильтры</button>
+<button id="showFavorites" class="favorite">☆ Только избранное</button>
+</div>
+<section id="form" class="card">
+<h3>Новое объявление</h3>
+<input id="title" placeholder="Заголовок" maxlength="90">
+<select id="newCategory"><option>Услуги</option><option>Продам</option><option>Отдам даром</option><option>Помощь соседям</option><option>Потерял / нашёл</option></select>
+<select id="newDistrict"><option>Кировский</option><option>Ленинский</option><option>Октябрьский</option><option>Другой район</option></select>
+<textarea id="description" placeholder="Краткое описание" rows="4" maxlength="1000"></textarea>
+<label for="photo" class="muted">Фотография (необязательно)</label>
+<input id="photo" type="file" accept="image/*">
+<img id="photoPreview" class="photo-preview" alt="Предпросмотр фотографии">
+<input id="contact" placeholder="Телефон для связи (необязательно)" inputmode="tel">
+<button id="save">Опубликовать на этом устройстве</button>
+<p class="muted">Демо-режим: объявления и фотографии сохраняются только в браузере этого телефона. Другие пользователи их пока не видят.</p>
+</section>
+<h2>Объявления</h2>
+<div id="list"></div>
+<p class="muted">Демонстрационная версия РЯДОМ 54. Пока без общей базы, аккаунтов и чата.</p>
+</main>
+<script>
+const seed=[
+{id:"demo-1",title:"Помощь с мелким ремонтом",category:"Услуги",district:"Кировский",description:"Демонстрационное объявление. Добавьте своё, чтобы проверить интерфейс.",contact:"",owner:false},
+{id:"demo-2",title:"Отдам детские книги",category:"Отдам даром",district:"Кировский",description:"Пример объявления для соседей.",contact:"",owner:false}
+];
+const $=id=>document.getElementById(id);
+function loadJSON(key,fallback){try{const v=JSON.parse(localStorage.getItem(key));return v??fallback}catch{return fallback}}
+let items=loadJSON("ryadom54-items",null)||seed;
+let favorites=loadJSON("ryadom54-favorites",[]);
+let favoritesOnly=false,selectedPhoto="";
+function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function phoneHref(v){const s=String(v||"").trim(),d=s.replace(/\D/g,"");return d.length>=7&&d.length<=15?"tel:"+(s.startsWith("+")?"+":"")+d:""}
+function persistItems(){try{localStorage.setItem("ryadom54-items",JSON.stringify(items));return true}catch(e){alert("Не удалось сохранить данные: возможно, закончилось место в памяти браузера. Уберите фотографию или выберите файл поменьше.");return false}}
+function render(){
+ const q=$("search").value.trim().toLowerCase(),c=$("category").value,d=$("district").value;
+ const found=items.filter(x=>(!q||(String(x.title)+" "+String(x.description)).toLowerCase().includes(q))&&(!c||x.category===c)&&(!d||x.district===d)&&(!favoritesOnly||favorites.includes(x.id)));
+ $("showFavorites").textContent=favoritesOnly?"★ Показать все объявления":"☆ Только избранное";
+ $("showFavorites").classList.toggle("active",favoritesOnly);
+ $("list").innerHTML=found.length?found.map(x=>{
+  const fav=favorites.includes(x.id),href=phoneHref(x.contact);
+  return `<article class="card"><div class="card-head"><div class="tag">${esc(x.category)} · ${esc(x.district)}</div><button class="favorite ${fav?"active":""}" data-favorite="${esc(x.id)}">${fav?"★ В избранном":"☆ В избранное"}</button></div>
+  <h3>${esc(x.title)}</h3><p>${esc(x.description)}</p>${x.photo?`<img class="post-photo" src="${esc(x.photo)}" alt="Фото объявления">`:""}
+  <div class="card-actions">${href?`<a class="contact-link" href="${esc(href)}">Позвонить</a>`:(x.contact?`<span class="muted">Контакт: ${esc(x.contact)}</span>`:"")}${x.owner?`<button class="delete" data-delete="${esc(x.id)}">Удалить моё объявление</button>`:""}</div></article>`;
+ }).join(""):'<div class="empty">Ничего не найдено. Попробуйте изменить поиск или фильтры.</div>';
+}
+["search","category","district"].forEach(id=>$(id).addEventListener("input",render));
+$("reset").onclick=()=>{$("search").value="";$("category").value="";$("district").value="";favoritesOnly=false;render()};
+$("showFavorites").onclick=()=>{favoritesOnly=!favoritesOnly;render()};
+$("showForm").onclick=()=>{$("form").style.display=$("form").style.display==="block"?"none":"block"};
+$("photo").addEventListener("change",()=>{
+ const file=$("photo").files[0];selectedPhoto="";
+ if(!file){$("photoPreview").style.display="none";return}
+ if(!file.type.startsWith("image/")){alert("Выберите файл изображения.");$("photo").value="";return}
+ if(file.size>700*1024){alert("Фото больше 700 КБ. Выберите изображение поменьше.");$("photo").value="";return}
+ const reader=new FileReader();reader.onload=()=>{selectedPhoto=String(reader.result||"");$("photoPreview").src=selectedPhoto;$("photoPreview").style.display="block"};reader.readAsDataURL(file);
+});
+$("list").addEventListener("click",e=>{
+ const fav=e.target.closest("[data-favorite]");
+ if(fav){const id=fav.getAttribute("data-favorite");favorites=favorites.includes(id)?favorites.filter(x=>x!==id):[...favorites,id];localStorage.setItem("ryadom54-favorites",JSON.stringify(favorites));render();return}
+ const del=e.target.closest("[data-delete]");
+ if(del){const id=del.getAttribute("data-delete");if(confirm("Удалить своё объявление?")){items=items.filter(x=>x.id!==id);if(persistItems())render()}}
+});
+$("save").onclick=()=>{
+ const title=$("title").value.trim();if(!title){alert("Введите заголовок");return}
+ const item={id:"user-"+Date.now(),title,category:$("newCategory").value,district:$("newDistrict").value,description:$("description").value.trim(),contact:$("contact").value.trim(),photo:selectedPhoto,owner:true};
+ items.unshift(item);if(!persistItems()){items.shift();return}
+ ["title","description","contact","photo"].forEach(id=>$(id).value="");selectedPhoto="";$("photoPreview").removeAttribute("src");$("photoPreview").style.display="none";$("form").style.display="none";favoritesOnly=false;render();
+};
+render();
+if("serviceWorker"in navigator)navigator.serviceWorker.register("./sw.js").catch(()=>{});
+</script>
+</body>
+</html>
